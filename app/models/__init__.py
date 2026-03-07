@@ -8,6 +8,10 @@ from app.models.feedback import Feedback, FeedbackSource
 from app.models.knowledge import KnowledgeChunk, DocType
 from app.models.audit import AuditLog
 from app.models.approval import ApprovalRequest, ApprovalStatus
+from app.models.intent import (
+    AccountIntentScore, ContactAuthorityScore, BuyingCommitteeEdge,
+    IntentEvent, DecisionMakerRanking, IntentTier, AuthorityLevel, EdgeType,
+)
 
 __all__ = [
     "Base",
@@ -20,4 +24,6 @@ __all__ = [
     "KnowledgeChunk", "DocType",
     "AuditLog",
     "ApprovalRequest", "ApprovalStatus",
+    "AccountIntentScore", "ContactAuthorityScore", "BuyingCommitteeEdge",
+    "IntentEvent", "DecisionMakerRanking", "IntentTier", "AuthorityLevel", "EdgeType",
 ]

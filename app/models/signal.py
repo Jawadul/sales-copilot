@@ -12,6 +12,11 @@ class SignalType(str, enum.Enum):
     funding = "funding"
     product = "product"
     testimonial = "testimonial"
+    buying_intent = "buying_intent"
+    leadership_change = "leadership_change"
+    tech_stack_change = "tech_stack_change"
+    community_activity = "community_activity"
+    procurement = "procurement"
 
 
 class Signal(Base, UUIDMixin, TimestampMixin):

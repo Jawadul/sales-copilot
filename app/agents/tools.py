@@ -235,6 +235,50 @@ async def search_testimonials_tool(account_id: str, competitor_names: list[str] 
     ]
 
 
+@tool(name="get_buying_intent_score", description="Compute buying intent score for an account. Returns score, tier, components, and momentum.")
+async def get_buying_intent_score(account_id: str, db: AsyncSession) -> dict:
+    from app.intent_engine.scoring import compute_intent_score
+    score = await compute_intent_score(account_id, db)
+    return {
+        "account_id": str(score.account_id),
+        "score": score.score,
+        "tier": score.tier.value,
+        "components": score.components,
+        "signal_count": score.signal_count,
+        "momentum": score.momentum,
+        "computed_at": str(score.computed_at),
+    }
+
+
+@tool(name="get_decision_makers", description="Get ranked decision makers for an account based on title authority scoring.")
+async def get_decision_makers(account_id: str, db: AsyncSession) -> list[dict]:
+    from app.intent_engine.authority import score_all_contacts
+    from app.intent_engine.committee import rank_decision_makers
+    await score_all_contacts(account_id, db)
+    return await rank_decision_makers(account_id, db)
+
+
+@tool(name="get_buying_committee", description="Build and return the buying committee graph for an account.")
+async def get_buying_committee(account_id: str, db: AsyncSession) -> dict:
+    from app.intent_engine.authority import score_all_contacts
+    from app.intent_engine.committee import build_buying_committee
+    await score_all_contacts(account_id, db)
+    return await build_buying_committee(account_id, db)
+
+
+@tool(name="detect_hiring_signals", description="Detect hiring spikes for an account. Returns spike info if threshold exceeded.")
+async def detect_hiring_signals(account_id: str, db: AsyncSession) -> dict:
+    from app.intent_engine.detector import detect_hiring_spike
+    result = await detect_hiring_spike(account_id, db)
+    return result or {"spike_detected": False, "count": 0, "titles": []}
+
+
+@tool(name="get_intent_momentum", description="Get signal momentum for an account over a time window.")
+async def get_intent_momentum(account_id: str, days: int = 30, db: AsyncSession = None) -> dict:
+    from app.intent_engine.detector import detect_intent_momentum
+    return await detect_intent_momentum(account_id, db, days=days)
+
+
 @tool(name="list_experiments", description="List all experiments")
 async def list_experiments_tool(db: AsyncSession) -> list[dict]:
     from app.models.experiment import Experiment

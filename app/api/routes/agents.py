@@ -12,6 +12,7 @@ from app.agents.experiment_designer_agent import EXPERIMENT_DESIGNER_CONFIG
 from app.agents.experiment_analyst_agent import EXPERIMENT_ANALYST_CONFIG
 from app.agents.feedback_labeler_agent import FEEDBACK_LABELER_CONFIG
 from app.agents.competitive_demo_agent import COMPETITIVE_DEMO_CONFIG
+from app.agents.buying_intent_agent import BUYING_INTENT_CONFIG
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -24,6 +25,7 @@ AGENT_CONFIGS = {
     "experiment-analyst": EXPERIMENT_ANALYST_CONFIG,
     "feedback-labeler": FEEDBACK_LABELER_CONFIG,
     "competitive-demo": COMPETITIVE_DEMO_CONFIG,
+    "buying-intent": BUYING_INTENT_CONFIG,
 }
 
 
