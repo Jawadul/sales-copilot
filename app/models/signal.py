@@ -11,6 +11,7 @@ class SignalType(str, enum.Enum):
     press = "press"
     funding = "funding"
     product = "product"
+    testimonial = "testimonial"
 
 
 class Signal(Base, UUIDMixin, TimestampMixin):

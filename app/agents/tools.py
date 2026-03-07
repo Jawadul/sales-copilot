@@ -217,6 +217,24 @@ async def get_experiment_metrics(experiment_id: str, db: AsyncSession) -> list[d
              "losses": m.losses} for m in result.scalars().all()]
 
 
+@tool(name="search_testimonials", description="Search the web for competitor testimonials and reviews for an account")
+async def search_testimonials_tool(account_id: str, competitor_names: list[str] | None = None, db: AsyncSession = None) -> list[dict]:
+    from app.signals.testimonials import search_competitor_testimonials
+    signals = await search_competitor_testimonials(account_id, db, competitor_names=competitor_names)
+    return [
+        {
+            "id": str(s.id),
+            "competitor": s.raw_data.get("competitor", "") if s.raw_data else "",
+            "title": s.title,
+            "summary": s.summary,
+            "url": s.url,
+            "sentiment": s.raw_data.get("sentiment", "neutral") if s.raw_data else "neutral",
+            "relevance_score": s.relevance_score,
+        }
+        for s in signals
+    ]
+
+
 @tool(name="list_experiments", description="List all experiments")
 async def list_experiments_tool(db: AsyncSession) -> list[dict]:
     from app.models.experiment import Experiment

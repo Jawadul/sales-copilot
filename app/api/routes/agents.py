@@ -11,6 +11,7 @@ from app.agents.pipeline_agent import PIPELINE_CONFIG
 from app.agents.experiment_designer_agent import EXPERIMENT_DESIGNER_CONFIG
 from app.agents.experiment_analyst_agent import EXPERIMENT_ANALYST_CONFIG
 from app.agents.feedback_labeler_agent import FEEDBACK_LABELER_CONFIG
+from app.agents.competitive_demo_agent import COMPETITIVE_DEMO_CONFIG
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -22,6 +23,7 @@ AGENT_CONFIGS = {
     "experiment-designer": EXPERIMENT_DESIGNER_CONFIG,
     "experiment-analyst": EXPERIMENT_ANALYST_CONFIG,
     "feedback-labeler": FEEDBACK_LABELER_CONFIG,
+    "competitive-demo": COMPETITIVE_DEMO_CONFIG,
 }
 
 
