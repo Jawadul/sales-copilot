@@ -46,11 +46,14 @@ def _normalize_title(title: str | None) -> tuple[float, str]:
 
     lower = title.lower().strip()
 
-    # Check exact and partial matches, longest match first
+    # Check matches, longest keyword first to prefer specific matches
     best_score = 0.0
     best_match = "unknown"
     for keyword, score in sorted(TITLE_AUTHORITY.items(), key=lambda x: -len(x[0])):
-        if keyword in lower:
+        # Use word boundary check to avoid "director" matching "cto"
+        import re
+        pattern = r'(?:^|[\s,/\-])' + re.escape(keyword) + r'(?:$|[\s,/\-])'
+        if re.search(pattern, lower) or lower == keyword:
             if score > best_score:
                 best_score = score
                 best_match = keyword

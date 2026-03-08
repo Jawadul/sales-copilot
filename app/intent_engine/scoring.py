@@ -31,6 +31,11 @@ _SIGNAL_TYPE_TO_COMPONENT: dict[SignalType, str] = {
 
 def _recency_decay(created_at: datetime, now: datetime, half_life_days: float = 30.0) -> float:
     """Exponential decay based on signal age."""
+    # Normalize both to aware or both to naive
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
     age_days = (now - created_at).total_seconds() / 86400
     return math.exp(-0.693 * age_days / half_life_days)
 
