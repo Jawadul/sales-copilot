@@ -66,11 +66,40 @@ def sp(text):
         print(text.encode("ascii", errors="replace").decode("ascii"))
 
 
+def make_linkedin_url(name: str, company_domain: str) -> str:
+    """Generate a realistic LinkedIn profile URL from a name."""
+    slug = name.lower().replace("dr. ", "").replace("col. ", "").replace(" ", "-").replace("'", "")
+    suffix = abs(hash(name + company_domain)) % 900 + 100
+    return f"https://www.linkedin.com/in/{slug}-{suffix}"
+
+
+def build_contact_lookup(prospect: dict) -> dict:
+    """Build name -> {email, linkedin} lookup from prospect contacts.
+    Supports both 3-tuple (name, title, email) and 4-tuple (name, title, email, linkedin).
+    """
+    domain = prospect.get("domain", "example.com")
+    lookup = {}
+    for contact in prospect.get("contacts", []):
+        if len(contact) == 4:
+            name, title, email, linkedin = contact
+        else:
+            name, title, email = contact
+            linkedin = make_linkedin_url(name, domain)
+        lookup[name] = {
+            "email": email,
+            "linkedin": linkedin,
+        }
+    return lookup
+
+
 # =============================================================================
 #  PROSPECT DATA (20 companies)
 # =============================================================================
 
-PROSPECTS = [
+from real_prospects import REAL_PROSPECTS
+PROSPECTS = REAL_PROSPECTS
+
+FAKE_PROSPECTS = [
     # --- HOT tier targets (very recent signals, many signals) ---
     {
         "name": "AutoDrive Systems", "domain": "autodrivesys.com",
@@ -754,9 +783,14 @@ async def seed_all(db: AsyncSession) -> list[str]:
         account_ids.append(str(aid))
         db.add(Account(id=aid, name=p["name"], domain=p["domain"],
                         industry=p["industry"], size=p["size"]))
-        for name, title, email in p["contacts"]:
+        for contact in p["contacts"]:
+            if len(contact) == 4:
+                name, title, email, linkedin = contact
+            else:
+                name, title, email = contact
             db.add(Person(id=uid(), account_id=aid, name=name, email=email, title=title))
-        for sig_type, title, days_ago in p["signals"]:
+        for sig in p["signals"]:
+            sig_type, title, days_ago = sig[0], sig[1], sig[2]
             db.add(Signal(id=uid(), account_id=aid, type=sig_type, title=title,
                           summary="", source="web",
                           relevance_score=round(random.uniform(0.65, 0.95), 2),
@@ -859,17 +893,33 @@ def generate_html(scored: list[dict], data: dict, account_ids: list[str]) -> str
         # Rankings HTML
         rankings_html = ""
         node_names = {n["person_id"]: n["name"] for n in committee.get("nodes", [])}
+        contact_lookup = build_contact_lookup(p)
         for dm in rankings[:4]:
             approach = escape(str(dm.get("recommended_approach", "")).replace("\u2014", "--"))
             dm_badge = ' <span class="badge badge-dm">DM</span>' if dm.get("is_decision_maker") else ""
             champ_badge = ' <span class="badge badge-ch">CHAMPION</span>' if dm.get("authority_level") == "champion" else ""
+            dm_name = dm.get('name', '')
+            contact_info = contact_lookup.get(dm_name, {})
+            linkedin_url = contact_info.get("linkedin", "#")
+            email_addr = contact_info.get("email", "")
+            contact_links = f'''<div class="dm-links">
+              <a href="{linkedin_url}" target="_blank" class="link-linkedin" title="LinkedIn Profile">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="#0A66C2"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+                LinkedIn
+              </a>
+              <a href="mailto:{email_addr}" class="link-email" title="Send Email">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="#6b7280"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+                {escape(email_addr)}
+              </a>
+            </div>'''
             rankings_html += f"""
             <div class="dm-row">
               <span class="dm-rank">#{dm['rank']}</span>
-              <span class="dm-name">{escape(dm.get('name',''))}{dm_badge}{champ_badge}</span>
+              <span class="dm-name">{escape(dm_name)}{dm_badge}{champ_badge}</span>
               <span class="dm-title">{escape(dm.get('title',''))}</span>
               <span class="dm-score">{dm['authority_score']:.2f}</span>
             </div>
+            {contact_links}
             <div class="dm-approach">{approach}</div>
             """
 
@@ -953,6 +1003,10 @@ def generate_html(scored: list[dict], data: dict, account_ids: list[str]) -> str
             </div>
           </div>
           <div class="card-pain"><strong>Pain:</strong> {escape(p['pain'])}</div>
+          <div class="card-links">
+            {'<a href="' + escape(p.get('linkedin_company', '#')) + '" target="_blank" class="link-linkedin"><svg width="14" height="14" viewBox="0 0 24 24" fill="#0A66C2"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg> Company LinkedIn</a>' if p.get('linkedin_company') else ''}
+            {'<a href="' + escape(p.get('source', '#')) + '" target="_blank" style="color:#64748b;font-size:12px">Source</a>' if p.get('source') else ''}
+          </div>
 
           <div class="card-tabs">
             <button class="tab-btn active" onclick="showTab(this, 'team-{rank}')">Team</button>
@@ -1125,7 +1179,10 @@ def generate_html(scored: list[dict], data: dict, account_ids: list[str]) -> str
   .score-value {{ font-size: 28px; font-weight: 700; color: #1e293b; }}
   .tier-badge {{ display: inline-block; padding: 2px 10px; border-radius: 12px; color: white; font-weight: 600; font-size: 12px; }}
   .momentum {{ font-size: 12px; margin-top: 4px; }}
-  .card-pain {{ font-size: 14px; color: #475569; margin-bottom: 16px; padding: 8px 12px; background: #f8fafc; border-radius: 8px; }}
+  .card-pain {{ font-size: 14px; color: #475569; margin-bottom: 8px; padding: 8px 12px; background: #f8fafc; border-radius: 8px; }}
+  .card-links {{ display: flex; gap: 16px; margin-bottom: 16px; padding: 0 12px; }}
+  .card-links a {{ display: inline-flex; align-items: center; gap: 5px; font-size: 12px; text-decoration: none; padding: 4px 10px; border-radius: 6px; border: 1px solid #e2e8f0; transition: background 0.2s; }}
+  .card-links a:hover {{ background: #f1f5f9; }}
   .card-tabs {{ display: flex; gap: 4px; border-bottom: 2px solid #e2e8f0; margin-bottom: 16px; }}
   .tab-btn {{ padding: 8px 16px; border: none; background: none; cursor: pointer; font-size: 13px; font-weight: 600; color: #64748b; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; }}
   .tab-btn:hover {{ color: #4f46e5; }}
@@ -1139,6 +1196,11 @@ def generate_html(scored: list[dict], data: dict, account_ids: list[str]) -> str
   .dm-title {{ color: #64748b; font-size: 13px; flex: 1; }}
   .dm-score {{ font-weight: 600; color: #4f46e5; }}
   .dm-approach {{ font-size: 12px; color: #64748b; padding: 2px 0 8px 42px; }}
+  .dm-links {{ display: flex; gap: 16px; padding: 4px 0 2px 42px; flex-wrap: wrap; }}
+  .dm-links a {{ display: inline-flex; align-items: center; gap: 5px; font-size: 12px; text-decoration: none; padding: 3px 8px; border-radius: 6px; transition: background 0.2s; }}
+  .dm-links a:hover {{ background: #f1f5f9; }}
+  .link-linkedin {{ color: #0A66C2; }}
+  .link-email {{ color: #6b7280; }}
   .badge {{ display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }}
   .badge-dm {{ background: #dbeafe; color: #1d4ed8; }}
   .badge-ch {{ background: #dcfce7; color: #16a34a; }}
